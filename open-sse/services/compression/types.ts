@@ -363,6 +363,7 @@ export interface CompressionStats {
     summarizerSavings: number;
     toolResultSavings: number;
     agingSavings: number;
+    observationMaskingSavings?: number;
   };
   engineBreakdown?: Array<{
     engine: string;
@@ -393,7 +394,7 @@ export interface CompressionResult {
 }
 
 export const DEFAULT_CODEX_RESPONSES_CONFIG: CodexResponsesConfig = {
-  enabled: false,
+  enabled: true,
   minBytes: 512,
   maxOutputBytes: 2 * 1024 * 1024,
   maxCandidateBytes: 512 * 1024,
@@ -418,14 +419,47 @@ export const DEFAULT_CODEX_RESPONSES_CONFIG: CodexResponsesConfig = {
   ],
 };
 
+const SAFE_DEFAULT_ENABLED_ENGINES = new Set<string>([
+  "session-dedup",
+  "ccr",
+  "lite",
+  "rtk",
+  "headroom",
+  "codex-responses",
+]);
+
+export const DEFAULT_RTK_CONFIG: RtkConfig = {
+  enabled: true,
+  intensity: "standard",
+  applyToToolResults: true,
+  applyToCodeBlocks: false,
+  applyToAssistantMessages: false,
+  enabledFilters: [],
+  disabledFilters: [],
+  maxLinesPerResult: 120,
+  maxCharsPerResult: 12000,
+  deduplicateThreshold: 3,
+  customFiltersEnabled: true,
+  trustProjectFilters: false,
+  rawOutputRetention: "failures",
+  rawOutputMaxBytes: 1_048_576,
+  rawOutputMaxFiles: 100_000,
+  rawOutputMaxAgeDays: 30,
+  enableGrouping: true,
+  groupingThreshold: 3,
+  stripCodeComments: false,
+  preserveDocstrings: true,
+  enableRenderers: true,
+};
+
 export const DEFAULT_COMPRESSION_CONFIG: CompressionConfig = {
-  enabled: false,
+  enabled: true,
   defaultMode: "off",
   autoTriggerMode: "lite",
   autoTriggerTokens: 0,
   cacheMinutes: 5,
   preserveSystemPrompt: true,
-  preserveSystemPromptMode: "always",
+  preserveSystemPromptMode: "whenNoCache",
   mcpDescriptionCompressionEnabled: true,
   comboOverrides: {},
   compressionComboId: null,
@@ -433,13 +467,40 @@ export const DEFAULT_COMPRESSION_CONFIG: CompressionConfig = {
     { engine: "rtk", intensity: "standard" },
     { engine: "caveman", intensity: "full" },
   ],
-  engines: Object.fromEntries(ENGINE_IDS.map((id) => [id, { enabled: false }])),
+  engines: Object.fromEntries(
+    ENGINE_IDS.map((id) =>
+      id === "rtk"
+        ? [id, { enabled: true, level: "standard" }]
+        : [id, { enabled: SAFE_DEFAULT_ENABLED_ENGINES.has(id) }]
+    )
+  ),
   activeComboId: null,
   ultraEngine: "heuristic",
   ultraSlmPrewarm: false,
-  liveZone: { enabled: false },
+  liveZone: { enabled: true },
   lite: { compressToolResults: true },
+  headroom: { minRows: 5 },
+  sessionDedup: { minBlockChars: 80, fuzzy: true },
+  ccr: { minChars: 600, retrievalRampFactor: 2 },
+  rtkConfig: { ...DEFAULT_RTK_CONFIG },
   codexResponsesConfig: { ...DEFAULT_CODEX_RESPONSES_CONFIG },
+  contextBudget: {
+    mode: "off",
+    policy: "reserve-output",
+    outputReserve: 4096,
+    safetyMargin: 1024,
+    pct: 0.85,
+    absoluteBudget: 0,
+  },
+  cavemanOutputMode: {
+    enabled: false,
+    intensity: "lite",
+    autoClarity: true,
+  },
+  outputStyles: [
+    { id: "terse-prose", level: "full" },
+    { id: "ponytail", level: "full" },
+  ],
 };
 
 export const DEFAULT_CAVEMAN_CONFIG: CavemanConfig = {
@@ -464,30 +525,6 @@ export const DEFAULT_CAVEMAN_OUTPUT_MODE_CONFIG: CavemanOutputModeConfig = {
   enabled: false,
   intensity: "lite",
   autoClarity: true,
-};
-
-export const DEFAULT_RTK_CONFIG: RtkConfig = {
-  enabled: false,
-  intensity: "minimal",
-  applyToToolResults: true,
-  applyToCodeBlocks: false,
-  applyToAssistantMessages: false,
-  enabledFilters: [],
-  disabledFilters: [],
-  maxLinesPerResult: 120,
-  maxCharsPerResult: 12000,
-  deduplicateThreshold: 3,
-  customFiltersEnabled: true,
-  trustProjectFilters: false,
-  rawOutputRetention: "never",
-  rawOutputMaxBytes: 1_048_576,
-  rawOutputMaxFiles: 100_000,
-  rawOutputMaxAgeDays: 30,
-  enableGrouping: false,
-  groupingThreshold: 3,
-  stripCodeComments: false,
-  preserveDocstrings: true,
-  enableRenderers: false,
 };
 
 export const DEFAULT_COMPRESSION_LANGUAGE_CONFIG: CompressionLanguageConfig = {
@@ -528,6 +565,14 @@ export interface ToolStrategiesConfig {
   errorMessage: boolean;
 }
 
+/** Cache-aligned epoch-stepped Observation Masking config (arXiv:2508.21433) */
+export interface ObservationMaskingConfig {
+  enabled: boolean;
+  recentWindow: number;
+  epochSize: number;
+  minChars: number;
+}
+
 /** Configuration for aggressive compression mode (Phase 3) */
 export interface AggressiveConfig {
   thresholds: AgingThresholds;
@@ -536,7 +581,15 @@ export interface AggressiveConfig {
   maxTokensPerMessage: number;
   minSavingsThreshold: number;
   preserveSystemPrompt?: boolean;
+  observationMasking?: Partial<ObservationMaskingConfig>;
 }
+
+export const DEFAULT_OBSERVATION_MASKING_CONFIG: ObservationMaskingConfig = {
+  enabled: false,
+  recentWindow: 4,
+  epochSize: 4,
+  minChars: 400,
+};
 
 /** Options for the Summarizer interface (Phase 3) */
 export interface SummarizerOpts {
@@ -562,6 +615,7 @@ export const DEFAULT_AGGRESSIVE_CONFIG: AggressiveConfig = {
   summarizerEnabled: true,
   maxTokensPerMessage: 2048,
   minSavingsThreshold: 0.05,
+  observationMasking: { ...DEFAULT_OBSERVATION_MASKING_CONFIG },
 };
 
 // ─── Phase 4: Ultra Compression ──────────────────────────────────────────────
@@ -620,7 +674,7 @@ export interface HeadroomConfig {
 }
 
 export const DEFAULT_HEADROOM_CONFIG: HeadroomConfig = {
-  minRows: 8,
+  minRows: 5,
 };
 
 // ─── Session Dedup detail settings ───────────────────────────────────────────
@@ -637,7 +691,7 @@ export interface SessionDedupConfig {
 
 export const DEFAULT_SESSION_DEDUP_CONFIG: SessionDedupConfig = {
   minBlockChars: 80,
-  fuzzy: false,
+  fuzzy: true,
 };
 
 // ─── CCR (context-cache-retrieval) detail settings ───────────────────────────

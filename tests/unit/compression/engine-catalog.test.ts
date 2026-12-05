@@ -23,6 +23,15 @@ test("ENGINE_IDS is ordered by stackPriority", () => {
 test("default config has an engines map + activeComboId", () => {
   assert.equal(typeof DEFAULT_COMPRESSION_CONFIG.engines, "object");
   assert.equal(DEFAULT_COMPRESSION_CONFIG.activeComboId, null);
-  // default-off: every engine disabled by default (opt-in preserved)
-  for (const id of ENGINE_IDS) assert.equal(DEFAULT_COMPRESSION_CONFIG.engines[id]?.enabled, false);
+  const safeEnabled = new Set([
+    "session-dedup",
+    "ccr",
+    "lite",
+    "rtk",
+    "headroom",
+    "codex-responses",
+  ]);
+  for (const id of ENGINE_IDS) {
+    assert.equal(DEFAULT_COMPRESSION_CONFIG.engines[id]?.enabled, safeEnabled.has(id));
+  }
 });
