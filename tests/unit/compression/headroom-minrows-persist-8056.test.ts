@@ -123,10 +123,10 @@ describe("#8056 headroom minRows persistence", () => {
     assert.equal(result.success, false);
   });
 
-  it("getCompressionSettings defaults headroom.minRows to 8", async () => {
+  it("getCompressionSettings defaults headroom.minRows to 5", async () => {
     const settings = await getCompressionSettings();
     assert.equal(settings.headroom?.minRows, DEFAULT_HEADROOM_CONFIG.minRows);
-    assert.equal(settings.headroom?.minRows, 8);
+    assert.equal(settings.headroom?.minRows, 5);
   });
 
   it("updateCompressionSettings persists minRows=5 across reload", async () => {
@@ -140,9 +140,9 @@ describe("#8056 headroom minRows persistence", () => {
     const body = {
       messages: [{ role: "user", content: json }],
     };
-    // Default minRows=8 must NOT compact a 5-row array.
-    const withDefault = headroomEngine.apply(body);
-    assert.equal(withDefault.compressed, false, "default minRows=8 should skip 5-row array");
+    // Explicit stepConfig minRows=8 must NOT compact a 5-row array.
+    const withEight = headroomEngine.apply(body, { stepConfig: { minRows: 8 } });
+    assert.equal(withEight.compressed, false, "minRows=8 should skip 5-row array");
 
     // With minRows=5 it MUST compact.
     const withFive = headroomEngine.apply(body, { stepConfig: { minRows: 5 } });
@@ -155,13 +155,13 @@ describe("#8056 headroom minRows persistence", () => {
       messages: [{ role: "user", content: json }],
     };
 
-    const defaulted = applyStackedCompression(body, [{ engine: "headroom" }], {
-      config: baseConfig(),
+    const withHigherThreshold = applyStackedCompression(body, [{ engine: "headroom" }], {
+      config: baseConfig({ headroom: { minRows: 8 } }),
     });
     assert.equal(
-      defaulted.compressed,
+      withHigherThreshold.compressed,
       false,
-      "without headroom settings, 5-row array should not compact"
+      "with settings.headroom.minRows=8, 5-row array should not compact"
     );
 
     const withSettings = applyStackedCompression(body, [{ engine: "headroom" }], {

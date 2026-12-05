@@ -118,7 +118,7 @@ describe("RTK grouping strategy (R5)", () => {
   it("processRtkText does NOT apply grouping when enableGrouping is false (default)", () => {
     const lines = Array.from({ length: 6 }, (_, i) => `Downloaded chunk ${i + 1}`);
     const result = processRtkText(lines.join("\n"), {
-      config: { enabled: true },
+      config: { enabled: true, enableGrouping: false },
     });
 
     assert.ok(
