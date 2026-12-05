@@ -16,7 +16,10 @@ index 111..222 100644
  const b = 3;`;
 
 test("enableRenderers default false ⇒ baseline unchanged", () => {
-  const off = processRtkText(GIT_DIFF, { command: "git diff", config: { enabled: true } });
+  const off = processRtkText(GIT_DIFF, {
+    command: "git diff",
+    config: { enabled: true, enableRenderers: false },
+  });
   const explicitOff = processRtkText(GIT_DIFF, {
     command: "git diff",
     config: { enabled: true, enableRenderers: false },

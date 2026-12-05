@@ -36,7 +36,7 @@ describe("stacked pipeline honors engines map when stackedPipeline is missing (#
       enabled: true,
       stackedPipeline: [],
       engines: {
-        ...DEFAULT_COMPRESSION_CONFIG.engines,
+        ...Object.fromEntries(Object.keys(DEFAULT_COMPRESSION_CONFIG.engines).map((k) => [k, { enabled: false }])),
         rtk: { enabled: true },
         caveman: { enabled: true, level: "full" },
       },
@@ -54,7 +54,7 @@ describe("stacked pipeline honors engines map when stackedPipeline is missing (#
       enabled: true,
       stackedPipeline: [{ engine: "caveman", intensity: "full" }],
       engines: {
-        ...DEFAULT_COMPRESSION_CONFIG.engines,
+        ...Object.fromEntries(Object.keys(DEFAULT_COMPRESSION_CONFIG.engines).map((k) => [k, { enabled: false }])),
         rtk: { enabled: true },
         caveman: { enabled: true, level: "full" },
       },
