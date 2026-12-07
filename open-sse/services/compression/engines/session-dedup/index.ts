@@ -397,6 +397,18 @@ function calculateCurrentTurnStart(messages: MessageLike[]): number {
   return 0;
 }
 
+/** Index of the last message carrying a cache_control marker (message or content block); -1 if none. */
+function findLastCacheControlIdx(messages: MessageLike[]): number {
+  const has = (v: unknown): boolean =>
+    !!v && typeof v === "object" && (v as Record<string, unknown>)["cache_control"] != null;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as unknown as Record<string, unknown>;
+    if (has(m)) return i;
+    if (Array.isArray(m?.["content"]) && (m["content"] as unknown[]).some(has)) return i;
+  }
+  return -1;
+}
+
 /**
  * Process messages: collect text content, run two-pass dedup, apply results.
  */
@@ -550,7 +562,14 @@ export const sessionDedupEngine: CompressionEngine = {
       currentTurnStart
     );
 
-    if (dedupCount + fuzzyCount === 0) {
+    // Cache-safe: messages at/before the last cache_control breakpoint are the cached prefix;
+    // restore them verbatim so only the uncached tail is deduplicated.
+    const lastCacheIdx = findLastCacheControlIdx(messages as MessageLike[]);
+    for (let i = 0; i <= lastCacheIdx && i < finalMessages.length; i++) {
+      finalMessages[i] = (messages as MessageLike[])[i];
+    }
+
+    if (dedupCount + fuzzyCount === 0 || finalMessages.every((m, i) => m === messages[i])) {
       return { body, compressed: false, stats: null };
     }
 
