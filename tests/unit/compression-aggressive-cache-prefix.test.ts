@@ -28,3 +28,21 @@ test("stacked skips engine disabled in config.engines even with explicit pipelin
   assert.equal(r.compressed, false);
   assert.deepEqual(r.body, body);
 });
+
+test("session-dedup leaves messages at/before last cache_control untouched", async () => {
+  const { sessionDedupEngine } = await import(
+    "../../open-sse/services/compression/engines/session-dedup/index.ts"
+  );
+  const blk = Array.from({ length: 20 }, (_, i) => `shared line number ${i} with padding text`).join("\n");
+  const msgs: Array<Record<string, unknown>> = [
+    { role: "user", content: [{ type: "text", text: blk }] },
+    { role: "assistant", content: "ok" },
+    { role: "user", content: [{ type: "text", text: blk, cache_control: { type: "ephemeral" } }] },
+    { role: "assistant", content: "ok" },
+    { role: "user", content: "next" },
+  ];
+  const r = sessionDedupEngine.apply({ messages: msgs }, { stepConfig: {} } as never);
+  const out = (r.body as { messages: unknown[] }).messages;
+  assert.deepEqual(out[2], msgs[2]);
+  assert.deepEqual(out[0], msgs[0]);
+});
