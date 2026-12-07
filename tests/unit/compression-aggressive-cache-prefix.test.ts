@@ -16,3 +16,15 @@ test("progressiveAging opt-in still ages old turns", () => {
   const out = compressAggressive(mk(12), { progressiveAging: true }).messages;
   assert.ok(JSON.stringify(out[0]).includes("[COMPRESSED:aging"));
 });
+
+test("stacked skips engine disabled in config.engines even with explicit pipeline", async () => {
+  const { applyStackedCompression } = await import(
+    "../../open-sse/services/compression/strategySelector.ts"
+  );
+  const body = { messages: mk(12) };
+  const r = applyStackedCompression(body, [{ engine: "aggressive" }], {
+    config: { engines: { aggressive: { enabled: false } } },
+  } as never);
+  assert.equal(r.compressed, false);
+  assert.deepEqual(r.body, body);
+});
