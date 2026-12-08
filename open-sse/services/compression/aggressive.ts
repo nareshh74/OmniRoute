@@ -317,8 +317,8 @@ export function compressAggressive(
     // Downgrade: skip tool-result compression, continue pipeline
   }
 
-  // Step 2: Progressive aging
-  try {
+  // Step 2: Progressive aging (opt-in: tier depends on distance from tail, rewrites cached prefix turns)
+  if (cfg.progressiveAging === true) try {
     const preAging = currentMessages;
     const agingResult = applyAging(
       currentMessages,

@@ -1035,6 +1035,12 @@ function runStackedCompression(
       acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in registry)`);
       continue;
     }
+    // Honor explicit per-engine toggles persisted in key_value (config.engines): an explicit
+    // pipeline must not run an engine the operator switched off.
+    if (options?.config?.engines?.[step.engine]?.enabled === false) {
+      acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in config.engines)`);
+      continue;
+    }
     // T02: when the per-engine breaker is OPEN, skip this step (verbatim body kept — fail-open).
     if (breakerOn && !canRunEngine(step.engine, breaker)) {
       acc.validationWarnings.add(`${step.engine}: skipped (pipeline circuit-breaker open)`);
@@ -1144,6 +1150,10 @@ async function runStackedCompressionAsync(
     // Respect the registry enabled flag (same as the sync loop) — keep both in lockstep.
     if (getEngineEntry(step.engine)?.enabled === false) {
       acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in registry)`);
+      continue;
+    }
+    if (options?.config?.engines?.[step.engine]?.enabled === false) {
+      acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in config.engines)`);
       continue;
     }
     // T02: skip an engine whose breaker is OPEN (verbatim body kept — fail-open). Lockstep w/ sync.

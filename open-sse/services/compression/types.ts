@@ -582,6 +582,8 @@ export interface AggressiveConfig {
   minSavingsThreshold: number;
   preserveSystemPrompt?: boolean;
   observationMasking?: Partial<ObservationMaskingConfig>;
+  /** Position-dependent aging rewrites already-cached prefix turns as the conversation grows (busts provider prompt cache). Default false = cache-safe. */
+  progressiveAging?: boolean;
 }
 
 export const DEFAULT_OBSERVATION_MASKING_CONFIG: ObservationMaskingConfig = {
