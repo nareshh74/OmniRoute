@@ -1225,6 +1225,10 @@ async function runStackedCompressionAsync(
       acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in registry)`);
       continue;
     }
+    if (options?.config?.engines?.[step.engine]?.enabled === false) {
+      acc.validationWarnings.add(`${step.engine}: skipped (engine disabled in config.engines)`);
+      continue;
+    }
     // T02: skip an engine whose breaker is OPEN (verbatim body kept — fail-open). Lockstep w/ sync.
     if (breakerOn && !canRunEngine(step.engine, breaker)) {
       acc.validationWarnings.add(`${step.engine}: skipped (pipeline circuit-breaker open)`);
