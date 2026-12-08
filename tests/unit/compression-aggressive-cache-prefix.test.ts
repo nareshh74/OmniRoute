@@ -29,6 +29,18 @@ test("stacked skips engine disabled in config.engines even with explicit pipelin
   assert.deepEqual(r.body, body);
 });
 
+test("async stacked skips engine disabled in config.engines too", async () => {
+  const { applyStackedCompressionAsync } = await import(
+    "../../open-sse/services/compression/strategySelector.ts"
+  );
+  const body = { messages: mk(12) };
+  const r = await applyStackedCompressionAsync(body, [{ engine: "aggressive" }], {
+    config: { engines: { aggressive: { enabled: false } } },
+  } as never);
+  assert.equal(r.compressed, false);
+  assert.deepEqual(r.body, body);
+});
+
 test("session-dedup leaves messages at/before last cache_control untouched", async () => {
   const { sessionDedupEngine } = await import(
     "../../open-sse/services/compression/engines/session-dedup/index.ts"
